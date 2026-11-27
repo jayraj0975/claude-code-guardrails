@@ -88,3 +88,6 @@ All 14 test cases should output `[PASS]` with 0 failures.
 ## Reference & Specifications
 - Official Anthropic Hooks Documentation: [https://code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks)
 - Verified Evidence Catalog: `ops/research/CLAUDE_PAIN_MINING_STRICT_26Nov.md` (30 verified public incidents).
+
+## Known limits (read this)
+These hooks are guardrails against honest mistakes by an AI agent, not a security sandbox. A determined or creative command can get around a pattern list (for example a script that deletes files indirectly). Treat them as a speed bump plus an alarm, and keep your real protection in version control: review the diff, protect your main branch, and run your tests in CI. The package check queries the public npm and PyPI registries and allows the install if the network is down; it does not know about private registries. Package names are checked against each registry's naming rules and unusual names are blocked instead of guessed.

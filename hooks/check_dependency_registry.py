@@ -14,16 +14,22 @@ Exit Code 0: Allows installation to proceed
 import sys
 import json
 import re
+import urllib.parse
 import urllib.request
 import urllib.error
 
 # Regex to detect package manager install commands
+ARGS = r"([^;&|\n`$()]+)"
 INSTALL_PATTERNS = [
-    (r"\b(?:npm\s+(?:install|i|add))\s+([^;&|]+)", "npm"),
-    (r"\b(?:pnpm\s+(?:add|i|install))\s+([^;&|]+)", "npm"),
-    (r"\b(?:yarn\s+add)\s+([^;&|]+)", "npm"),
-    (r"\b(?:pip\s+install|uv\s+add|poetry\s+add)\s+([^;&|]+)", "pypi"),
+    (r"\b(?:npm\s+(?:install|i|add))\s+" + ARGS, "npm"),
+    (r"\b(?:pnpm\s+(?:add|i|install))\s+" + ARGS, "npm"),
+    (r"\b(?:yarn\s+add)\s+" + ARGS, "npm"),
+    (r"\b(?:bun\s+(?:add|install|i))\s+" + ARGS, "npm"),
+    (r"\b(?:npx|bunx)\s+(?:--yes\s+|-y\s+)?" + ARGS, "npm"),
+    (r"\b(?:pip3?\s+install|python3?\s+-m\s+pip\s+install|uv\s+(?:add|pip\s+install)|poetry\s+add)\s+" + ARGS, "pypi"),
 ]
+NPM_NAME = re.compile(r"^(@[a-z0-9-~][a-z0-9-._~]*/)?[a-z0-9-~][a-z0-9-._~]*$")
+PYPI_NAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
 
 FLAGS_TO_IGNORE = {
     "-D", "--save-dev", "-S", "--save", "-g", "--global", "-E", "--save-exact",
@@ -60,7 +66,7 @@ def clean_package_name(raw_token: str, ecosystem: str) -> str:
     return token
 
 def verify_npm_package(pkg: str) -> bool:
-    url = f"https://registry.npmjs.org/{pkg}"
+    url = "https://registry.npmjs.org/" + urllib.parse.quote(pkg, safe="@")
     req = urllib.request.Request(
         url,
         headers={"User-Agent": "Guardrails-Hook-Verification/2.0"},
@@ -78,7 +84,7 @@ def verify_npm_package(pkg: str) -> bool:
         return True
 
 def verify_pypi_package(pkg: str) -> bool:
-    url = f"https://pypi.org/pypi/{pkg}/json"
+    url = "https://pypi.org/pypi/" + urllib.parse.quote(pkg, safe="") + "/json"
     req = urllib.request.Request(
         url,
         headers={"User-Agent": "Guardrails-Hook-Verification/2.0"}
@@ -108,8 +114,7 @@ def main():
         sys.exit(0)
 
     for pattern, ecosystem in INSTALL_PATTERNS:
-        match = re.search(pattern, command)
-        if match:
+        for match in re.finditer(pattern, command):
             raw_args = match.group(1).split()
             for token in raw_args:
                 if token in FLAGS_TO_IGNORE or token.startswith("-"):
@@ -117,8 +122,16 @@ def main():
                 pkg = clean_package_name(token, ecosystem)
                 if not pkg or pkg in {".", "./", "requirements.txt"}:
                     continue
-                
-                # Check package existence
+                if pkg.startswith((".", "/", "git+", "http")) or "://" in pkg:
+                    continue  # local paths and URLs are not registry names
+                grammar = NPM_NAME if ecosystem == "npm" else PYPI_NAME
+                if not grammar.match(pkg):
+                    sys.stderr.write(
+                        f"\n[GUARDRAIL BLOCKED: UNPARSEABLE PACKAGE NAME]\n"
+                        f"Package token '{pkg}' is not a valid {ecosystem} package name; "
+                        f"refusing to guess. Check the command.\n"
+                    )
+                    sys.exit(2)
                 exists = verify_npm_package(pkg) if ecosystem == "npm" else verify_pypi_package(pkg)
                 if not exists:
                     registry_name = "npm Registry" if ecosystem == "npm" else "PyPI"
