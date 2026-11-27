@@ -153,6 +153,19 @@ def main():
     )
     results.append(r3b)
 
+    # Regression cases from the 27 Nov security reviews
+    for label, hook, cmd, code in [
+        ("Regression - rm -rf tests without slash (Blocked)", "block_test_deletion.py", "rm -rf tests", 2),
+        ("Regression - rm -rf integration_tests/ (Blocked)", "block_test_deletion.py", "rm -rf integration_tests/", 2),
+        ("Regression - rm -rf unit_tests (Blocked)", "block_test_deletion.py", "rm -rf unit_tests", 2),
+        ("Regression - mv e2e_tests (Blocked)", "block_test_deletion.py", "mv e2e_tests /tmp", 2),
+        ("Regression - rm -rf contest (Allowed)", "block_test_deletion.py", "rm -rf contest", 0),
+        ("Regression - rm -rf build (Allowed)", "block_test_deletion.py", "rm -rf build", 0),
+        ("Regression - shell expansion in install args (Blocked)", "check_dependency_registry.py", "npm install $(echo evil)", 2),
+        ("Regression - backticks in install args (Blocked)", "check_dependency_registry.py", "npm install a `id`", 2),
+    ]:
+        results.append(run_test_case(label, hook, {"tool_name": "Bash", "tool_input": {"command": cmd}}, expected_code=code, env_vars=env))
+
     # 4. refuse_secrets.py
     # Test 4A: Safe file write without credentials (allowed)
     r4a = run_test_case(
