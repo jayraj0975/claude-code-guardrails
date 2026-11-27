@@ -19,7 +19,7 @@ import urllib.request
 import urllib.error
 
 # Regex to detect package manager install commands
-ARGS = r"([^;&|\n`$()]+)"
+ARGS = r"([^;&|\n]+)"
 INSTALL_PATTERNS = [
     (r"\b(?:npm\s+(?:install|i|add))\s+" + ARGS, "npm"),
     (r"\b(?:pnpm\s+(?:add|i|install))\s+" + ARGS, "npm"),
@@ -115,14 +115,22 @@ def main():
 
     for pattern, ecosystem in INSTALL_PATTERNS:
         for match in re.finditer(pattern, command):
-            raw_args = match.group(1).split()
+            arg_text = match.group(1)
+            if any(ch in arg_text for ch in "$`()"):
+                sys.stderr.write(
+                    "\n[GUARDRAIL BLOCKED: UNPARSEABLE INSTALL COMMAND]\n"
+                    "The install arguments contain shell expansion ($, backticks or parentheses), "
+                    "so the package names cannot be verified. Write the package names out plainly.\n"
+                )
+                sys.exit(2)
+            raw_args = arg_text.split()
             for token in raw_args:
                 if token in FLAGS_TO_IGNORE or token.startswith("-"):
                     continue
                 pkg = clean_package_name(token, ecosystem)
                 if not pkg or pkg in {".", "./", "requirements.txt"}:
                     continue
-                if pkg.startswith((".", "/", "git+", "http")) or "://" in pkg:
+                if pkg.startswith((".", "/", "git+", "http://", "https://")) or "://" in pkg:
                     continue  # local paths and URLs are not registry names
                 grammar = NPM_NAME if ecosystem == "npm" else PYPI_NAME
                 if not grammar.match(pkg):

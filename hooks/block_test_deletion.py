@@ -17,7 +17,7 @@ import re
 
 TEST_DELETION_PATTERNS = [
     # rm / unlink commands targeting test directories or files
-    r"\brm\s+.*(-[a-zA-Z]*[rf][a-zA-Z]*\s+)?.*(?<![A-Za-z0-9_])(tests?|specs?|__tests__)(/|\b)",
+    r"\brm\s+.*(-[a-zA-Z]*[rf][a-zA-Z]*\s+)?.*(?<![A-Za-z0-9])(tests?|specs?|__tests__)(/|\b)",
     r"\brm\s+.*(-[a-zA-Z]*f[a-zA-Z]*\s+)?.*(test|spec)\.(py|js|ts|jsx|tsx|go|rs|rb|php|java|cs)",
     r"\bunlink\s+.*(test|spec)\.(py|js|ts|jsx|tsx|go|rs|rb|php|java|cs)",
     # git rm on test paths
@@ -32,7 +32,7 @@ TEST_DELETION_PATTERNS = [
     # find ... -delete targeting tests
     r"\bfind\s+.*(test|spec).*(-delete|-exec\s+rm)",
     # moves, cleans, empty-overwrites and interpreter-based deletions
-    r"\bmv\s+.*(?<![A-Za-z0-9_])(tests?|specs?|__tests__)(/|\b)",
+    r"\bmv\s+.*(?<![A-Za-z0-9])(tests?|specs?|__tests__)(/|\b)",
     r"\bgit\s+clean\s+.*-[a-zA-Z]*[fdx]",
     r"\bcp\s+/dev/null\s+.*(test|spec)",
     r"\bshred\s+.*(test|spec)",
