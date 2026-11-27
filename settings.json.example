@@ -1,0 +1,68 @@
+{
+  "$schema": "https://code.claude.com/schemas/settings.json",
+  "description": "Claude Code Guardrails v2 Settings Configuration - Deterministic Protection Against 8 Verified Pain Clusters",
+  "documentation": "https://code.claude.com/docs/en/hooks (Verified 2026-11-27)",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/block_test_deletion.py",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/check_dependency_registry.py",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/refuse_secrets.py",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/turn_budget_reminder.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/warn_test_count_drop.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/turn_budget_reminder.py --reset",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
