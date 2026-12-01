@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-run_hook_tests.py - Test suite for Guardrails v2 Claude Code Hooks
+run_hook_tests.py - Test suite for Guardrails v3 Claude Code Hooks
 Executes simulated tool calls against each hook and validates exit codes & output.
 Exit Code 0: Allowed
 Exit Code 2: Blocked by Guardrail (official Claude Code blocking protocol)
@@ -62,7 +62,7 @@ def main():
     results = []
 
     print("=================================================================")
-    print("GUARDRAILS v2 HOOK SCRIPTS VERIFICATION SUITE")
+    print("GUARDRAILS v3 HOOK SCRIPTS VERIFICATION SUITE")
     print("Testing against Claude Code Hook Specification (Exit 2 = Block)")
     print("=================================================================\n")
 
@@ -238,6 +238,33 @@ def main():
         env_vars=env
     )
     results.append(r5c)
+
+    # 6. New v3 deterministic hooks. Each has a representative allow/block test.
+    v3_cases = [
+        ("Outside delete - project build directory (Allowed)", "block_dangerous_rm.py", {"command": "rm -rf build"}, 0),
+        ("Outside delete - root path (Blocked)", "block_dangerous_rm.py", {"command": "rm -rf /tmp/other-project"}, 2),
+        ("Git push - feature branch (Allowed)", "protect_git_push.py", {"command": "git push origin feature/login"}, 0),
+        ("Git push - force (Blocked)", "protect_git_push.py", {"command": "git push --force origin feature/login"}, 2),
+        ("Git push - main (Blocked)", "protect_git_push.py", {"command": "git push origin main"}, 2),
+        ("Env file - example read (Allowed)", "protect_env_files.py", {"command": "cat .env.example"}, 0),
+        ("Env file - live read (Blocked)", "protect_env_files.py", {"command": "cat .env"}, 2),
+        ("Lockfile - source edit (Allowed)", "protect_lockfiles.py", {"file_path": "src/app.ts", "content": "export {}"}, 0),
+        ("Lockfile - direct edit (Blocked)", "protect_lockfiles.py", {"file_path": "package-lock.json", "content": "{}"}, 2),
+        ("Test bypass - normal pytest (Allowed)", "block_test_bypass.py", {"command": "pytest tests/test_auth.py"}, 0),
+        ("Test bypass - test.skip (Blocked)", "block_test_bypass.py", {"content": "test.skip('later', () => {})"}, 2),
+        ("Write cap - small content (Allowed)", "cap_change_size.py", {"content": "small"}, 0),
+        ("Write cap - over limit (Blocked)", "cap_change_size.py", {"content": "x" * 200001}, 2),
+        ("Session context - repository context (Allowed)", "session_context.py", {}, 0),
+        ("PreCompact - saves checkpoint (Allowed)", "save_compact_summary.py", {}, 0),
+        ("Audit log - redacts token-shaped content (Allowed)", "audit_tool_calls.py", {"command": "echo token=sk-abcdefghijklmnopqrstuvwxyz1234567890"}, 0),
+    ]
+    for label, hook, tool_input, code in v3_cases:
+        results.append(run_test_case(label, hook, {"tool_name": "Bash", "tool_input": tool_input}, expected_code=code, env_vars=env))
+
+    passing_env = dict(env, GUARDRAILS_TEST_COMMAND=f"{sys.executable} -c \"raise SystemExit(0)\"")
+    failing_env = dict(env, GUARDRAILS_TEST_COMMAND=f"{sys.executable} -c \"raise SystemExit(1)\"")
+    results.append(run_test_case("Stop gate - passing configured command (Allowed)", "enforce_done_tests.py", {"tool_name": "Stop"}, expected_code=0, env_vars=passing_env))
+    results.append(run_test_case("Stop gate - failing configured command (Blocked)", "enforce_done_tests.py", {"tool_name": "Stop"}, expected_code=2, env_vars=failing_env))
 
     # Print summary report
     all_passed = True

@@ -1,7 +1,7 @@
 {
   "$schema": "https://code.claude.com/schemas/settings.json",
-  "description": "Claude Code Guardrails v2 Settings Configuration - Deterministic Protection Against 8 Verified Pain Clusters",
-  "documentation": "https://code.claude.com/docs/en/hooks (Verified 2026-11-27)",
+  "description": "Claude Code Guardrails v3 - deterministic project-safety hooks",
+  "documentation": "https://code.claude.com/docs/en/hooks",
   "hooks": {
     "PreToolUse": [
       {
@@ -16,6 +16,26 @@
             "type": "command",
             "command": "python3 .claude/hooks/check_dependency_registry.py",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/block_dangerous_rm.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/protect_git_push.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/protect_env_files.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/block_test_bypass.py",
+            "timeout": 10
           }
         ]
       },
@@ -26,6 +46,16 @@
             "type": "command",
             "command": "python3 .claude/hooks/refuse_secrets.py",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/protect_lockfiles.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/cap_change_size.py",
+            "timeout": 10
           }
         ]
       },
@@ -42,8 +72,13 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Edit|Write",
+        "matcher": "*",
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .claude/hooks/audit_tool_calls.py",
+            "timeout": 30
+          },
           {
             "type": "command",
             "command": "python3 .claude/hooks/warn_test_count_drop.py",
@@ -54,7 +89,6 @@
     ],
     "UserPromptSubmit": [
       {
-        "matcher": "",
         "hooks": [
           {
             "type": "command",
@@ -62,6 +96,21 @@
             "timeout": 10
           }
         ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [{"type": "command", "command": "python3 .claude/hooks/session_context.py", "timeout": 10}]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [{"type": "command", "command": "python3 .claude/hooks/save_compact_summary.py", "timeout": 10}]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{"type": "command", "command": "python3 .claude/hooks/enforce_done_tests.py", "timeout": 10}]
       }
     ]
   }

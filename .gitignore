@@ -1,0 +1,4 @@
+__pycache__/
+scratch_test_env/
+.claude/audit.log
+.claude/state/
